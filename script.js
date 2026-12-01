@@ -77,6 +77,63 @@ window.addEventListener("DOMContentLoaded", (event) => {
   });
 });
 
+/////// HOME HERO: ARROWS INSTEAD OF NUMBERS ON MOBILE
+// Under 768px the numbered bullets are hidden and two arrow buttons
+// (same .nav-btn.is-white style as the other sliders) take their place.
+// The arrows sit next to the bullets, not inside them, because Swiper can
+// redraw the bullets box.
+function addHeroMobileArrows(component, swiper) {
+  const wrap = component.querySelector(".temp-slider_bullet_wrap");
+  if (!wrap) return;
+
+  if (!document.getElementById("a3-hero-arrows-css")) {
+    const css = document.createElement("style");
+    css.id = "a3-hero-arrows-css";
+    css.textContent = `
+      .a3-hero-arrows { display: none; position: absolute; align-items: center; gap: 12px; }
+      .a3-hero-arrows .nav-btn { position: relative; }
+      .a3-hero-arrows .nav-btn::after { content: ""; position: absolute; inset: -10px; } /* bigger tap area */
+      @media (max-width: 767px) {
+        .temp-slider_bullet_wrap { visibility: hidden; }
+        .a3-hero-arrows { display: flex; }
+      }
+    `;
+    document.head.appendChild(css);
+  }
+
+  const box = document.createElement("div");
+  box.className = "a3-hero-arrows";
+  ["prev", "next"].forEach((dir) => {
+    const btn = document.createElement("div");
+    btn.className = "nav-btn is-white";
+    btn.setAttribute("role", "button");
+    btn.setAttribute("aria-label", dir === "prev" ? "Previous slide" : "Next slide");
+    btn.tabIndex = 0;
+    btn.innerHTML = a3ArrowSvg(dir);
+    const go = () => (dir === "prev" ? swiper.slidePrev() : swiper.slideNext());
+    btn.addEventListener("click", go);
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        go();
+      }
+    });
+    box.appendChild(btn);
+  });
+  wrap.insertAdjacentElement("afterend", box);
+
+  // Keep the arrows exactly where the bullets are
+  const place = () => {
+    box.style.left = wrap.offsetLeft + "px";
+    box.style.top = wrap.offsetTop + "px";
+    box.style.height = wrap.offsetHeight + "px";
+    box.style.zIndex = getComputedStyle(wrap).zIndex;
+  };
+  place();
+  window.addEventListener("resize", place);
+  window.addEventListener("load", place);
+}
+
 /////// HOME HERO SLIDER
 document
   .querySelectorAll(".temp-hero-slider_component")
@@ -129,6 +186,9 @@ document
         },
       },
     });
+
+    // On mobile, show prev/next arrows instead of the numbers
+    addHeroMobileArrows(component, bgSwiper);
   });
 
 /////// ABOUT PROJECTS SLIDER
@@ -548,13 +608,19 @@ document.addEventListener("DOMContentLoaded", () => {
 // Adds a thin chevron to every empty .prev-btn / .next-btn.
 // The arrow color uses the same formula as the button border in Webflow,
 // so it always matches it (also when the dark-section switcher changes the theme).
-document.addEventListener("DOMContentLoaded", () => {
+function a3ArrowSvg(dir) {
   const ARROW_SIZE = 10; // px
-  const paths = {
-    prev: "M7.5 2 L3.5 6 L7.5 10",
-    next: "M4.5 2 L8.5 6 L4.5 10",
-  };
+  const d = dir === "prev" ? "M7.5 2 L3.5 6 L7.5 10" : "M4.5 2 L8.5 6 L4.5 10";
+  return (
+    `<svg viewBox="0 0 12 12" width="${ARROW_SIZE}" height="${ARROW_SIZE}" aria-hidden="true" ` +
+    `style="display:block;position:relative;top:50%;margin:0 auto;transform:translateY(-50%);` +
+    `pointer-events:none;overflow:visible">` +
+    `<path class="a3-arrow" d="${d}" fill="none" stroke-width="1.25" ` +
+    `stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  );
+}
 
+document.addEventListener("DOMContentLoaded", () => {
   const style = document.createElement("style");
   style.textContent = `
     .nav-btn .a3-arrow { stroke: color-mix(in srgb, var(--_color-themes---text-color), transparent 70%); }
@@ -564,13 +630,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll(".prev-btn, .next-btn").forEach((btn) => {
     if (btn.children.length) return; // leave buttons that already have content
-    const dir = btn.classList.contains("prev-btn") ? "prev" : "next";
-    btn.innerHTML =
-      `<svg viewBox="0 0 12 12" width="${ARROW_SIZE}" height="${ARROW_SIZE}" aria-hidden="true" ` +
-      `style="display:block;position:relative;top:50%;margin:0 auto;transform:translateY(-50%);` +
-      `pointer-events:none;overflow:visible">` +
-      `<path class="a3-arrow" d="${paths[dir]}" fill="none" stroke-width="1.25" ` +
-      `stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    btn.innerHTML = a3ArrowSvg(btn.classList.contains("prev-btn") ? "prev" : "next");
   });
 });
 
