@@ -551,8 +551,21 @@ document.addEventListener("DOMContentLoaded", () => {
   );
 
   document.querySelectorAll("[fade-up]").forEach((el) => {
-    const targets = el.getAttribute("fade-up") === "stagger" ? Array.from(el.children) : [el];
+    const isStagger = el.getAttribute("fade-up") === "stagger";
+    const targets = isStagger ? Array.from(el.children) : [el];
     targets.forEach((t) => observer.observe(t));
+
+    // Items added to a stagger list later (e.g. the "All" filter that the
+    // Realizzazioni page moves into its list) get the fade-up too.
+    if (isStagger) {
+      new MutationObserver((mutations) => {
+        mutations.forEach((m) =>
+          m.addedNodes.forEach((node) => {
+            if (node.nodeType === 1 && !node.classList.contains("is-visible")) observer.observe(node);
+          })
+        );
+      }).observe(el, { childList: true });
+    }
   });
 });
 
