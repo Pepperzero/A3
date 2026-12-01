@@ -211,26 +211,30 @@ gsap.to(".nip_inner", {
   overwrite: "auto", // Prevents conflicts if other scripts touch these elements
 });
 
-/////// MARQUEE
+/////// MARQUEE (draggable)
+// Glides continuously at a steady speed; you can drag/swipe it, and when you
+// let go it carries on from where you left it (no snapping back).
+// Pauses when off-screen. Speed: SECONDS_PER_LOGO = time for one logo to pass.
 $(".brands-marquee_component").each(function (index) {
-  const swiper = new Swiper($(this).find(".swiper")[0], {
+  const el = $(this).find(".swiper")[0];
+  if (!el) return;
+  const SECONDS_PER_LOGO = 5;
+
+  const swiper = new Swiper(el, {
     slidesPerView: 2,
     spaceBetween: 8,
-    speed: 5000,
     loop: true,
-    allowTouchMove: false,
     centerInsufficientSlides: true,
-    autoplay: {
-      delay: 0,
-      disableOnInteraction: false,
-    },
+    allowTouchMove: true,
+    grabCursor: true,
+    freeMode: { enabled: true, momentum: true, momentumBounce: false },
     breakpoints: {
       // when it gets bigger than 478px
       478: {
         slidesPerView: 3,
         spaceBetween: 8,
       },
-      //when it gets bigger than 991px
+      // when it gets bigger than 768px
       768: {
         slidesPerView: 4,
         spaceBetween: 8,
@@ -238,11 +242,55 @@ $(".brands-marquee_component").each(function (index) {
       // when it gets bigger than 991px
       991: {
         slidesPerView: 6,
-        //slidesPerGroup: 2,
         spaceBetween: 24,
       },
     },
   });
+
+  let held = false; // finger/mouse is down
+  let glideUntil = 0; // let the swipe momentum finish before gliding again
+  let onScreen = true;
+  let last = performance.now();
+
+  swiper.on("touchStart", () => {
+    held = true;
+  });
+  swiper.on("touchEnd", () => {
+    held = false;
+    glideUntil = performance.now() + 1200;
+  });
+  swiper.on("transitionEnd", () => {
+    glideUntil = 0;
+  });
+
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(
+      (entries) => {
+        onScreen = entries[0].isIntersecting;
+      },
+      { rootMargin: "100px 0px" }
+    ).observe(el);
+  }
+
+  const step = (now) => {
+    if (swiper.destroyed) return;
+    const dt = Math.min(now - last, 1000);
+    last = now;
+    if (!held && onScreen && now > glideUntil) {
+      const pxPerMs =
+        (swiper.slidesSizesGrid[0] + swiper.params.spaceBetween) /
+        (SECONDS_PER_LOGO * 1000);
+      const t = swiper.getTranslate() - pxPerMs * dt;
+      swiper.setTransition(0);
+      swiper.setTranslate(t);
+      swiper.updateProgress(t);
+      swiper.updateActiveIndex();
+      swiper.updateSlidesClasses();
+      swiper.loopFix({ direction: "next" });
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 });
 
 /////// SWIPERONE LOGIC
