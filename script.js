@@ -278,7 +278,8 @@ gsap.to(".nip_inner", {
 /////// MARQUEE (draggable)
 // Glides continuously at a steady speed; you can drag/swipe it, and when you
 // let go it carries on from where you left it (no snapping back).
-// Pauses when off-screen. Speed: SECONDS_PER_LOGO = time for one logo to pass.
+// Pauses when off-screen. If all logos fit on screen it stays still and centered.
+// Speed: SECONDS_PER_LOGO = time for one logo to pass.
 $(".brands-marquee_component").each(function (index) {
   const el = $(this).find(".swiper")[0];
   if (!el) return;
@@ -340,7 +341,8 @@ $(".brands-marquee_component").each(function (index) {
     if (swiper.destroyed) return;
     const dt = Math.min(now - last, 1000);
     last = now;
-    if (!held && onScreen && now > glideUntil) {
+    // isLocked = all logos fit on screen: stay still and centered, as before
+    if (!held && onScreen && now > glideUntil && !swiper.isLocked) {
       const pxPerMs =
         (swiper.slidesSizesGrid[0] + swiper.params.spaceBetween) /
         (SECONDS_PER_LOGO * 1000);
