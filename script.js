@@ -626,7 +626,11 @@ document.addEventListener("DOMContentLoaded", () => {
         display: flex;
         gap: 8px;
         overflow-x: auto;
+        overflow-y: hidden;            /* horizontal only, never vertical */
+        overscroll-behavior-x: contain; /* a sideways swipe doesn't move the page */
         scroll-snap-type: x mandatory;
+        padding-top: 40px; padding-bottom: 40px;   /* room for the fade-up slide-in, */
+        margin-top: -40px; margin-bottom: -40px;   /* without changing the layout */
         margin-left: -20px; margin-right: -20px;   /* run edge to edge */
         padding-left: 20px; padding-right: 20px;
         scroll-padding: 0 20px;
