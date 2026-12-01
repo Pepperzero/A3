@@ -156,6 +156,7 @@ document
       slidesPerView: 1,
       speed: 1000,
       loop: true,
+      loopPreventsSliding: false, // arrows/bullets respond even mid-transition
       allowTouchMove: false,
       parallax: true,
     });
@@ -165,6 +166,7 @@ document
       slidesPerView: 1,
       speed: 1200,
       loop: true,
+      loopPreventsSliding: false, // arrows/bullets respond even mid-transition
       effect: "fade",
       fadeEffect: {
         crossFade: true,
@@ -211,6 +213,7 @@ document.querySelectorAll(".about-projects_component").forEach((component) => {
     slidesPerView: 1,
     speed: 1000,
     loop: true,
+    loopPreventsSliding: false, // arrows/bullets respond even mid-transition
     allowTouchMove: false,
     parallax: true,
   });
@@ -220,6 +223,7 @@ document.querySelectorAll(".about-projects_component").forEach((component) => {
     slidesPerView: 1,
     speed: 1200,
     loop: true,
+    loopPreventsSliding: false, // arrows/bullets respond even mid-transition
     effect: "fade",
     fadeEffect: {
       crossFade: true,
@@ -453,6 +457,7 @@ document
       slidesPerView: 1,
       speed: 800,
       loop: true,
+      loopPreventsSliding: false, // arrows/bullets respond even mid-transition
       effect: "fade",
       autoplay: {
         delay: 4000,
@@ -474,6 +479,7 @@ document.querySelectorAll(".lutron-slider_component").forEach((component) => {
     slidesPerView: 1,
     speed: 800,
     loop: true,
+    loopPreventsSliding: false, // arrows/bullets respond even mid-transition
     effect: "creative",
     creativeEffect: {
       prev: {
@@ -510,6 +516,7 @@ document.querySelectorAll(".project_card").forEach((component) => {
     slidesPerView: 1,
     speed: 250,
     loop: true,
+    loopPreventsSliding: false, // arrows/bullets respond even mid-transition
     effect: "fade",
     // autoplay: {
     //   delay: 4000,
@@ -602,6 +609,53 @@ document.addEventListener("DOMContentLoaded", () => {
   } else {
     gsap.set(".cursor", { display: "none" });
   }
+});
+
+/////// TABS: ONE SWIPEABLE ROW ON MOBILE
+// Under 768px the tab cards sit on one row that scrolls sideways and snaps
+// card by card; the next card peeks in at the edge. Tapping a card that is
+// partly off-screen slides it into view.
+document.addEventListener("DOMContentLoaded", () => {
+  const menus = document.querySelectorAll(".tabs_menu");
+  if (!menus.length) return;
+
+  const css = document.createElement("style");
+  css.textContent = `
+    @media (max-width: 767px) {
+      .tabs_menu {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        margin-left: -20px; margin-right: -20px;   /* run edge to edge */
+        padding-left: 20px; padding-right: 20px;
+        scroll-padding: 0 20px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tabs_menu::-webkit-scrollbar { display: none; }
+      .tabs_menu > .tab_card {
+        flex: 0 0 42%;
+        min-width: 0;
+        padding-left: 16px; padding-right: 16px;
+        scroll-snap-align: start;
+      }
+    }
+  `;
+  document.head.appendChild(css);
+
+  menus.forEach((menu) => {
+    menu.querySelectorAll(".tab_card").forEach((card) => {
+      card.addEventListener("click", () => {
+        if (menu.scrollWidth <= menu.clientWidth) return; // not in one-row mode
+        const m = menu.getBoundingClientRect();
+        const c = card.getBoundingClientRect();
+        if (c.left < m.left + 20 || c.right > m.right - 20) {
+          menu.scrollTo({ left: menu.scrollLeft + c.left - m.left - 20, behavior: "smooth" });
+        }
+      });
+    });
+  });
 });
 
 /////// ARROWS INSIDE SLIDER BUTTONS
