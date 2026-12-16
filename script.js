@@ -542,37 +542,48 @@ function loadCardImages(cmsWrap) {
   });
 }
 
+// Each card starts as just its first photo (other slides hidden, no Swiper).
+// The slider is created the first time someone uses that card: hover, touch
+// or focus on its arrows, or a touch on the photo. This keeps iOS from
+// building ~250 stacked fade layers it can't hold in memory.
+(function () {
+  const css = document.createElement("style");
+  css.textContent = `
+    .project_card .swiper:not(.swiper-initialized) .swiper-slide:not(:first-child) { display: none; }
+  `;
+  document.head.appendChild(css);
+})();
+
 document.querySelectorAll(".project_card").forEach((component) => {
   const cmsWrap = component.querySelector(".swiper");
   if (!cmsWrap) return;
 
   deferCardImages(cmsWrap);
-  const load = () => loadCardImages(cmsWrap);
-  component.querySelectorAll(".next-btn, .prev-btn").forEach((btn) => {
-    btn.addEventListener("pointerenter", load, { once: true });
-    btn.addEventListener("pointerdown", load, { once: true });
-    btn.addEventListener("focus", load, { once: true });
-  });
 
-  const swiper = new Swiper(cmsWrap, {
-    slidesPerView: 1,
-    speed: 250,
-    loop: true,
-    loopPreventsSliding: false, // arrows/bullets respond even mid-transition
-    effect: "fade",
-    // autoplay: {
-    //   delay: 4000,
-    //   disableOnInteraction: false,
-    // },
-    navigation: {
-      nextEl: component.querySelector(".next-btn"),
-      prevEl: component.querySelector(".prev-btn"),
-    },
-    on: {
-      slideChangeTransitionStart: load, // safety net, e.g. keyboard or swipe
-      touchStart: load,
-    },
+  let swiper = null;
+  const start = () => {
+    if (swiper) return;
+    loadCardImages(cmsWrap);
+    swiper = new Swiper(cmsWrap, {
+      slidesPerView: 1,
+      speed: 250,
+      loop: true,
+      loopPreventsSliding: false, // arrows respond even mid-transition
+      effect: "fade",
+      navigation: {
+        nextEl: component.querySelector(".next-btn"),
+        prevEl: component.querySelector(".prev-btn"),
+      },
+    });
+  };
+
+  component.querySelectorAll(".next-btn, .prev-btn").forEach((btn) => {
+    // pointerdown comes before click, so the slider exists when the click lands
+    btn.addEventListener("pointerenter", start, { once: true });
+    btn.addEventListener("pointerdown", start, { once: true });
+    btn.addEventListener("focus", start, { once: true });
   });
+  cmsWrap.addEventListener("touchstart", start, { once: true, passive: true });
 });
 
 /////// FADE UP EFFECT
