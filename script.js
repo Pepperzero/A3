@@ -603,6 +603,29 @@ function a3CardImgs(card, allSlides) {
   document.addEventListener("touchstart", onIntent, { capture: true, passive: true });
 })();
 
+/////// iOS MEMORY: LIGHTER LAYERS
+// On iPhone these styles turned large parts of the page into permanent
+// graphics layers and crashed Realizzazioni:
+// - .projects_wrap always had transform: translate(0px), so the whole
+//   ~24,000px project list became one layer. It now has no transform at rest;
+//   the filter animation (is-list-filtering) still slides and fades.
+// - fade-up elements had will-change: opacity, transform, filter forever, and
+//   kept filter: blur(0px) after appearing. The browser still creates layers
+//   on its own while the fade runs; once visible, the filter is removed.
+// - project cards on mobile fade and slide without the blur (heaviest part).
+(function () {
+  const css = document.createElement("style");
+  css.textContent = `
+    .projects_wrap:not(.is-list-filtering) { transform: none; }
+    [fade-up]:not([fade-up="stagger"]), [fade-up="stagger"] > * { will-change: auto !important; }
+    [fade-up].is-visible, [fade-up="stagger"] > .is-visible { filter: none; }
+    @media (max-width: 767px) {
+      .projects_list > * { filter: none !important; }
+    }
+  `;
+  document.head.appendChild(css);
+})();
+
 /////// FADE UP EFFECT
 document.addEventListener("DOMContentLoaded", () => {
   const reveal = (el, i) => {
