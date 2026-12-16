@@ -509,82 +509,99 @@ document.querySelectorAll(".lutron-slider_component").forEach((component) => {
   });
 });
 
-/////// PROJECTS THUMBS GALLERY
-// Memory fix (iOS): a fade slider stacks all its photos in the same spot, so
-// lazy loading fetched every photo of every card (252 photos, ~700 MB decoded)
-// and iOS Safari crashed the page. Now each card loads only its first photo;
-// the others load the first time someone touches/hovers that card's arrows
-// or the slide changes.
+/////// PROJECTS THUMBS GALLERY (Realizzazioni)
+// iOS memory fix. Three rules, so the page stays light however far you scroll:
+// 1. Only cards near the screen (within ~1.5 screens) have their photos;
+//    cards further away give them back (src swapped for a 1px placeholder).
+// 2. Until a card is used it shows only its first photo, with no Swiper
+//    (fade sliders stack every slide as its own graphics layer).
+// 3. A card's slider starts the first time someone hovers/touches/focuses its
+//    arrows or touches its photo. pointerdown comes before click, so the
+//    first tap already moves the slider.
+// Listeners are delegated, so cards added or re-ordered by the filters work too.
 const A3_BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
-function deferCardImages(cmsWrap) {
-  const slides = cmsWrap.querySelectorAll(".swiper-slide");
-  slides.forEach((slide, i) => {
-    if (i === 0) return; // first photo loads normally
-    slide.querySelectorAll("img").forEach((img) => {
-      if (img.dataset.a3Src) return;
-      img.dataset.a3Src = img.getAttribute("src") || "";
-      if (img.hasAttribute("srcset")) {
-        img.dataset.a3Srcset = img.getAttribute("srcset");
-        img.removeAttribute("srcset");
-      }
-      img.setAttribute("src", A3_BLANK);
-    });
-  });
+function a3StashImg(img) {
+  if (img.dataset.a3Src !== undefined) return;
+  img.dataset.a3Src = img.getAttribute("src") || "";
+  if (img.hasAttribute("srcset")) {
+    img.dataset.a3Srcset = img.getAttribute("srcset");
+    img.removeAttribute("srcset");
+  }
+  img.setAttribute("src", A3_BLANK);
 }
 
-function loadCardImages(cmsWrap) {
-  if (cmsWrap.dataset.a3Loaded) return;
-  cmsWrap.dataset.a3Loaded = "1";
-  cmsWrap.querySelectorAll("img[data-a3-src]").forEach((img) => {
-    if (img.dataset.a3Srcset) img.setAttribute("srcset", img.dataset.a3Srcset);
-    img.setAttribute("src", img.dataset.a3Src);
-  });
+function a3RestoreImg(img) {
+  if (img.dataset.a3Src === undefined) return;
+  if (img.dataset.a3Srcset) img.setAttribute("srcset", img.dataset.a3Srcset);
+  img.setAttribute("src", img.dataset.a3Src);
+  delete img.dataset.a3Src;
+  delete img.dataset.a3Srcset;
 }
 
-// Each card starts as just its first photo (other slides hidden, no Swiper).
-// The slider is created the first time someone uses that card: hover, touch
-// or focus on its arrows, or a touch on the photo. This keeps iOS from
-// building ~250 stacked fade layers it can't hold in memory.
+function a3CardImgs(card, allSlides) {
+  const slides = [...card.querySelectorAll(".swiper-slide")];
+  return (allSlides ? slides : slides.slice(0, 1)).flatMap((s) => [...s.querySelectorAll("img")]);
+}
+
 (function () {
+  const cards = document.querySelectorAll(".project_card");
+  if (!cards.length) return;
+
   const css = document.createElement("style");
   css.textContent = `
     .project_card .swiper:not(.swiper-initialized) .swiper-slide:not(:first-child) { display: none; }
   `;
   document.head.appendChild(css);
-})();
 
-document.querySelectorAll(".project_card").forEach((component) => {
-  const cmsWrap = component.querySelector(".swiper");
-  if (!cmsWrap) return;
+  const isStarted = (card) => !!card.querySelector(".swiper")?.swiper;
 
-  deferCardImages(cmsWrap);
+  // 1. photos only near the screen
+  const near = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const card = entry.target;
+        const imgs = a3CardImgs(card, isStarted(card));
+        if (entry.isIntersecting) imgs.forEach(a3RestoreImg);
+        else a3CardImgs(card, true).forEach(a3StashImg);
+      });
+    },
+    { rootMargin: "150% 0px" }
+  );
 
-  let swiper = null;
-  const start = () => {
-    if (swiper) return;
-    loadCardImages(cmsWrap);
-    swiper = new Swiper(cmsWrap, {
+  cards.forEach((card) => {
+    a3CardImgs(card, true).forEach(a3StashImg);
+    near.observe(card);
+  });
+
+  // 3. start a card's slider on first use
+  const start = (card) => {
+    const cmsWrap = card.querySelector(".swiper");
+    if (!cmsWrap || cmsWrap.swiper) return;
+    a3CardImgs(card, true).forEach(a3RestoreImg);
+    new Swiper(cmsWrap, {
       slidesPerView: 1,
       speed: 250,
       loop: true,
       loopPreventsSliding: false, // arrows respond even mid-transition
       effect: "fade",
       navigation: {
-        nextEl: component.querySelector(".next-btn"),
-        prevEl: component.querySelector(".prev-btn"),
+        nextEl: card.querySelector(".next-btn"),
+        prevEl: card.querySelector(".prev-btn"),
       },
     });
   };
 
-  component.querySelectorAll(".next-btn, .prev-btn").forEach((btn) => {
-    // pointerdown comes before click, so the slider exists when the click lands
-    btn.addEventListener("pointerenter", start, { once: true });
-    btn.addEventListener("pointerdown", start, { once: true });
-    btn.addEventListener("focus", start, { once: true });
-  });
-  cmsWrap.addEventListener("touchstart", start, { once: true, passive: true });
-});
+  const onIntent = (e) => {
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    const hit = t.closest(".project_card .next-btn, .project_card .prev-btn") ||
+      (e.type === "touchstart" && t.closest(".project_card .swiper"));
+    if (hit) start(hit.closest(".project_card"));
+  };
+  ["pointerover", "pointerdown", "focusin"].forEach((type) => document.addEventListener(type, onIntent, true));
+  document.addEventListener("touchstart", onIntent, { capture: true, passive: true });
+})();
 
 /////// FADE UP EFFECT
 document.addEventListener("DOMContentLoaded", () => {
