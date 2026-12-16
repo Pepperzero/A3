@@ -510,9 +510,49 @@ document.querySelectorAll(".lutron-slider_component").forEach((component) => {
 });
 
 /////// PROJECTS THUMBS GALLERY
+// Memory fix (iOS): a fade slider stacks all its photos in the same spot, so
+// lazy loading fetched every photo of every card (252 photos, ~700 MB decoded)
+// and iOS Safari crashed the page. Now each card loads only its first photo;
+// the others load the first time someone touches/hovers that card's arrows
+// or the slide changes.
+const A3_BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+function deferCardImages(cmsWrap) {
+  const slides = cmsWrap.querySelectorAll(".swiper-slide");
+  slides.forEach((slide, i) => {
+    if (i === 0) return; // first photo loads normally
+    slide.querySelectorAll("img").forEach((img) => {
+      if (img.dataset.a3Src) return;
+      img.dataset.a3Src = img.getAttribute("src") || "";
+      if (img.hasAttribute("srcset")) {
+        img.dataset.a3Srcset = img.getAttribute("srcset");
+        img.removeAttribute("srcset");
+      }
+      img.setAttribute("src", A3_BLANK);
+    });
+  });
+}
+
+function loadCardImages(cmsWrap) {
+  if (cmsWrap.dataset.a3Loaded) return;
+  cmsWrap.dataset.a3Loaded = "1";
+  cmsWrap.querySelectorAll("img[data-a3-src]").forEach((img) => {
+    if (img.dataset.a3Srcset) img.setAttribute("srcset", img.dataset.a3Srcset);
+    img.setAttribute("src", img.dataset.a3Src);
+  });
+}
+
 document.querySelectorAll(".project_card").forEach((component) => {
   const cmsWrap = component.querySelector(".swiper");
   if (!cmsWrap) return;
+
+  deferCardImages(cmsWrap);
+  const load = () => loadCardImages(cmsWrap);
+  component.querySelectorAll(".next-btn, .prev-btn").forEach((btn) => {
+    btn.addEventListener("pointerenter", load, { once: true });
+    btn.addEventListener("pointerdown", load, { once: true });
+    btn.addEventListener("focus", load, { once: true });
+  });
 
   const swiper = new Swiper(cmsWrap, {
     slidesPerView: 1,
@@ -527,6 +567,10 @@ document.querySelectorAll(".project_card").forEach((component) => {
     navigation: {
       nextEl: component.querySelector(".next-btn"),
       prevEl: component.querySelector(".prev-btn"),
+    },
+    on: {
+      slideChangeTransitionStart: load, // safety net, e.g. keyboard or swipe
+      touchStart: load,
     },
   });
 });
