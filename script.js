@@ -577,40 +577,58 @@ document.querySelectorAll(".project_card").forEach((component) => {
 
 /////// FADE UP EFFECT
 document.addEventListener("DOMContentLoaded", () => {
+  const reveal = (el, i) => {
+    // Stagger only within the batch that appears together
+    el.style.transitionDelay = `${i * 0.12}s`;
+    el.classList.add("is-visible");
+    // Clear the delay so later transitions (hover, filters) aren't held back
+    el.addEventListener("transitionend", () => (el.style.transitionDelay = ""), { once: true });
+  };
+
   const observer = new IntersectionObserver(
     (entries) => {
       entries
         .filter((entry) => entry.isIntersecting)
         .forEach((entry, i) => {
-          const el = entry.target;
-          // Stagger only within the batch that entered together
-          el.style.transitionDelay = `${i * 0.12}s`;
-          el.classList.add("is-visible");
-          // Clear the delay so later transitions (hover, filters) aren't held back
-          el.addEventListener("transitionend", () => (el.style.transitionDelay = ""), { once: true });
-          observer.unobserve(el);
+          reveal(entry.target, i);
+          observer.unobserve(entry.target);
         });
     },
     { rootMargin: "0px 0px -10% 0px", threshold: 0 }
   );
 
-  document.querySelectorAll("[fade-up]").forEach((el) => {
-    const isStagger = el.getAttribute("fade-up") === "stagger";
-    const targets = isStagger ? Array.from(el.children) : [el];
-    targets.forEach((t) => observer.observe(t));
+  // Realizzazioni only (the page with the project filters): whatever is
+  // already on screen when the page opens fades in straight away, instead
+  // of waiting for the visitor to scroll. Elsewhere: unchanged.
+  const revealOnScreenAtLoad = !!document.querySelector(".project_filters");
 
-    // Items added to a stagger list later (e.g. the "All" filter that the
-    // Realizzazioni page moves into its list) get the fade-up too.
-    if (isStagger) {
-      new MutationObserver((mutations) => {
-        mutations.forEach((m) =>
-          m.addedNodes.forEach((node) => {
-            if (node.nodeType === 1 && !node.classList.contains("is-visible")) observer.observe(node);
-          })
-        );
-      }).observe(el, { childList: true });
-    }
-  });
+  // Wait one tick so page scripts that run on DOMContentLoaded (like the one
+  // that moves the "All" filter into the list) have finished first.
+  setTimeout(() => {
+    let instant = 0;
+    document.querySelectorAll("[fade-up]").forEach((el) => {
+      const isStagger = el.getAttribute("fade-up") === "stagger";
+      const targets = isStagger ? Array.from(el.children) : [el];
+      targets.forEach((t) => {
+        if (revealOnScreenAtLoad && t.getBoundingClientRect().top < window.innerHeight) {
+          reveal(t, instant++);
+        } else {
+          observer.observe(t);
+        }
+      });
+
+      // Items added to a stagger list later also get the fade-up.
+      if (isStagger) {
+        new MutationObserver((mutations) => {
+          mutations.forEach((m) =>
+            m.addedNodes.forEach((node) => {
+              if (node.nodeType === 1 && !node.classList.contains("is-visible")) observer.observe(node);
+            })
+          );
+        }).observe(el, { childList: true });
+      }
+    });
+  }, 0);
 });
 
 //////////// COUNTERUP STATS
