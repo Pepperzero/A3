@@ -817,6 +817,29 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+/////// TABS: SWITCH ANIMATION
+// Cards cross-fade their colors instead of switching instantly, and the new
+// content rises in gently. The cards' fade-up transitions are kept.
+(function () {
+  if (!document.querySelector(".tabs_menu")) return;
+  const css = document.createElement("style");
+  css.textContent = `
+    .tabs_menu > .tab_card {
+      transition: opacity 1.2s ease-out, transform 1.2s ease-out, filter 0.8s ease-out,
+        background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+    }
+    .tab_card .tab_circle { transition: background-color 0.4s ease, border-color 0.4s ease; }
+    @keyframes a3TabIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: none; }
+    }
+    .w-tab-content > .w-tab-pane.w--tab-active > * {
+      animation: a3TabIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  `;
+  document.head.appendChild(css);
+})();
+
 /////// ARROWS INSIDE SLIDER BUTTONS
 // Adds a thin chevron to every empty .prev-btn / .next-btn.
 // The arrow color uses the same formula as the button border in Webflow,
