@@ -718,7 +718,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 /////// TABS: ONE SWIPEABLE ROW ON MOBILE
 // Under 768px the tab cards sit on one row that scrolls sideways and snaps
-// card by card; 1.5 cards are visible (the next one is cut in half). Tapping a card that is
+// card by card; 1.5 cards are visible (the next one is cut in half). Swiping
+// activates the tab you land on. Tapping a card that is
 // partly off-screen slides it into view.
 document.addEventListener("DOMContentLoaded", () => {
   const menus = document.querySelectorAll(".tabs_menu");
@@ -765,6 +766,31 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       });
     });
+
+    // Swiping activates the tab you swipe to: when the row settles, the card
+    // snapped at the left edge becomes the active tab (the last card at the
+    // very end of the row, since it can't reach the left edge).
+    let settleTimer = null;
+    const activateSnapped = () => {
+      if (menu.scrollWidth <= menu.clientWidth) return; // not in one-row mode
+      const cards = [...menu.querySelectorAll(".tab_card")];
+      if (!cards.length) return;
+      const atEnd = menu.scrollLeft >= menu.scrollWidth - menu.clientWidth - 2;
+      const m = menu.getBoundingClientRect();
+      const target = atEnd
+        ? cards[cards.length - 1]
+        : cards.reduce((best, c) =>
+            Math.abs(c.getBoundingClientRect().left - m.left - 20) <
+            Math.abs(best.getBoundingClientRect().left - m.left - 20) ? c : best
+          );
+      if (!target.classList.contains("w--current")) target.click();
+    };
+    const onSettle = () => {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(activateSnapped, 120);
+    };
+    if ("onscrollend" in window) menu.addEventListener("scrollend", onSettle);
+    else menu.addEventListener("scroll", onSettle, { passive: true });
   });
 });
 
