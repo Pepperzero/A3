@@ -628,7 +628,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 /////// TABS: ONE SWIPEABLE ROW ON MOBILE
 // Under 768px the tab cards sit on one row that scrolls sideways and snaps
-// card by card; the next card peeks in at the edge. Tapping a card that is
+// card by card; 1.5 cards are visible (the next one is cut in half). Tapping a card that is
 // partly off-screen slides it into view.
 document.addEventListener("DOMContentLoaded", () => {
   const menus = document.querySelectorAll(".tabs_menu");
@@ -654,9 +654,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       .tabs_menu::-webkit-scrollbar { display: none; }
       .tabs_menu > .tab_card {
-        flex: 0 0 42%;
+        /* 1.5 cards visible: one full card + half of the next.
+           100% = row width; +20px = the right edge bleed; -8px = the gap */
+        flex: 0 0 calc((100% + 20px - 8px) / 1.5);
         min-width: 0;
-        padding-left: 16px; padding-right: 16px;
         scroll-snap-align: start;
       }
     }
